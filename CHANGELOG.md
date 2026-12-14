@@ -5,6 +5,15 @@ All notable changes to **Zotero PDF Importer** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-14
+
+### Fixed
+- Fixed `bootstrap.js` `Services.scriptloader.loadSubScript` target scope so `globalThis.ZoteroPDFImporter.startup()` executes cleanly on load, enabling the **Tools → Import PDFs by DOI…** menu item and **Settings → Zotero PDF Importer** pane.
+- Added `applications.zotero.update_url` in `addon/manifest.json` and `updates.json` required by Zotero 9+ manifest validation.
+
+### Changed
+- Bumped `strict_max_version` to `"10.*"` for Zotero 10 (`10.0.10`) compatibility.
+
 ## [1.0.0] - 2026-12-14
 
 ### Added

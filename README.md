@@ -1,6 +1,6 @@
 # Zotero PDF Importer
 
-A native plugin for **Zotero 7, 8, and 9** that scans a local folder (and optionally all subfolders) for PDF files, identifies each article by its own DOI while avoiding cited DOIs, attaches missing PDFs to existing Zotero references without creating exact duplicates, and lists unmatched PDFs so you can selectively import them as new Zotero references.
+A native plugin for **Zotero 7, 8, 9, and 10** that scans a local folder (and optionally all subfolders) for PDF files, identifies each article by its own DOI while avoiding cited DOIs, attaches missing PDFs to existing Zotero references without creating exact duplicates, and lists unmatched PDFs so you can selectively import them as new Zotero references.
 
 Built for researchers and teams who manage PDFs locally and need a reliable, auditable way to recover from missing Zotero attachments or bulk-attach newly obtained PDFs.
 
@@ -31,7 +31,8 @@ Built for researchers and teams who manage PDFs locally and need a reliable, aud
 
 | Zotero Version | Supported | Notes |
 | :--- | :---: | :--- |
-| **Zotero 9.x** | Yes | Tested against `strict_max_version: "9.*"` |
+| **Zotero 10.x** | Yes | Verified against Zotero 10.0.10 (`strict_max_version: "10.*"`) |
+| **Zotero 9.x** | Yes | Full support (`strict_min_version: "7.0"`, Gecko 140 ESR) |
 | **Zotero 8.x** | Yes | Full support (`Zotero.MenuManager`, `IOUtils`, `filePicker.mjs`) |
 | **Zotero 7.x** | Yes | Full support (includes Tools menu DOM fallback for early 7.0 builds) |
 | **Zotero 6.x and older** | No | Requires Zotero 7+ bootstrapped WebExtension architecture |
@@ -52,7 +53,7 @@ npm run verify
 This runs TypeScript type checking, executes the Vitest unit test suite, and generates the installable plugin archive at:
 
 ```text
-build/zotero-pdf-importer-1.0.0.xpi
+build/zotero-pdf-importer-1.0.1.xpi
 ```
 
 ### 2. Install in Zotero
@@ -60,7 +61,7 @@ build/zotero-pdf-importer-1.0.0.xpi
 1. Open **Zotero**.
 2. Go to **Tools → Plugins** (or **Tools → Add-ons**).
 3. Click the gear icon (⚙) in the top-right corner and choose **Install Plugin From File…** (or drag and drop the `.xpi` file onto the Plugins window).
-4. Select `build/zotero-pdf-importer-1.0.0.xpi`.
+4. Select `build/zotero-pdf-importer-1.0.1.xpi`.
 
 ### 3. Run Your First Scan
 

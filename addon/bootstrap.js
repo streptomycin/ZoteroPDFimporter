@@ -1,7 +1,6 @@
 /* global Zotero, Services, Components, APP_SHUTDOWN */
 
 var chromeHandle;
-var pluginScope = {};
 
 function install({ id, version }) {
   Zotero.debug(`[ZoteroPDFImporter] Installed ${id} v${version}`);
@@ -15,22 +14,27 @@ async function startup({ id, version, resourceURI, rootURI = resourceURI?.spec }
       await Zotero.startupPromise;
     }
 
-    // Register chrome content & locale namespaces dynamically
+    // Register chrome content namespace dynamically (Zotero registers locale/ automatically)
     const aomStartup = Components.classes["@mozilla.org/addons/addon-manager-startup;1"].getService(
       Components.interfaces.amIAddonManagerStartup,
     );
     const manifestURI = Services.io.newURI(rootURI + "manifest.json");
     chromeHandle = aomStartup.registerChrome(manifestURI, [
       ["content", "zotero-pdf-importer", rootURI + "content/"],
-      ["locale", "zotero-pdf-importer", "en-US", rootURI + "locale/en-US/"],
     ]);
 
-    // Load bundled plugin script
-    pluginScope = {};
-    Services.scriptloader.loadSubScript(rootURI + "content/scripts/index.js", pluginScope);
+    // Load bundled plugin script directly into this plugin's isolated bootstrap sandbox global
+    Services.scriptloader.loadSubScript(rootURI + "content/scripts/index.js");
 
-    if (pluginScope.ZoteroPDFImporter && typeof pluginScope.ZoteroPDFImporter.startup === "function") {
-      await pluginScope.ZoteroPDFImporter.startup({ id, version, rootURI });
+    if (
+      globalThis.ZoteroPDFImporter &&
+      typeof globalThis.ZoteroPDFImporter.startup === "function"
+    ) {
+      await globalThis.ZoteroPDFImporter.startup({ id, version, rootURI });
+    } else {
+      Zotero.logError(
+        `[ZoteroPDFImporter] Failed to initialize: globalThis.ZoteroPDFImporter missing after loading index.js`,
+      );
     }
   } catch (err) {
     Zotero.logError(`[ZoteroPDFImporter] Startup error: ${err}`);
@@ -38,21 +42,11 @@ async function startup({ id, version, resourceURI, rootURI = resourceURI?.spec }
 }
 
 function onMainWindowLoad({ window }) {
-  if (
-    pluginScope.ZoteroPDFImporter &&
-    typeof pluginScope.ZoteroPDFImporter.onMainWindowLoad === "function"
-  ) {
-    pluginScope.ZoteroPDFImporter.onMainWindowLoad(window);
-  }
+  globalThis.ZoteroPDFImporter?.onMainWindowLoad?.(window);
 }
 
 function onMainWindowUnload({ window }) {
-  if (
-    pluginScope.ZoteroPDFImporter &&
-    typeof pluginScope.ZoteroPDFImporter.onMainWindowUnload === "function"
-  ) {
-    pluginScope.ZoteroPDFImporter.onMainWindowUnload(window);
-  }
+  globalThis.ZoteroPDFImporter?.onMainWindowUnload?.(window);
 }
 
 function shutdown({ id, version }, reason) {
@@ -61,17 +55,12 @@ function shutdown({ id, version }, reason) {
   }
 
   try {
-    if (
-      pluginScope.ZoteroPDFImporter &&
-      typeof pluginScope.ZoteroPDFImporter.shutdown === "function"
-    ) {
-      pluginScope.ZoteroPDFImporter.shutdown();
-    }
+    globalThis.ZoteroPDFImporter?.shutdown?.();
   } catch (err) {
     Zotero.logError(`[ZoteroPDFImporter] Shutdown error: ${err}`);
   }
 
-  pluginScope = {};
+  delete globalThis.ZoteroPDFImporter;
 
   if (chromeHandle) {
     chromeHandle.destruct();

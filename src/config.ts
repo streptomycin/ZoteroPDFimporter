@@ -1,7 +1,7 @@
 export const PLUGIN_ID = "zotero-pdf-importer@local.zotero.org";
 export const PLUGIN_NAME = "Zotero PDF Importer";
 export const PLUGIN_SHORT_NAME = "pdf-importer";
-export const PLUGIN_VERSION = "1.0.0";
+export const PLUGIN_VERSION = "1.0.1";
 export const PREF_BRANCH = "extensions.zotero-pdf-importer.";
 
 export const PREF_KEYS = {
