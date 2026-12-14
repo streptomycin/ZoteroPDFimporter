@@ -37,6 +37,7 @@ class ZoteroPDFImporterPlugin {
         this.prefPaneID = await Zotero.PreferencePanes.register({
           pluginID: this.id,
           src: `${this.rootURI}content/preferences.xhtml`,
+          scripts: [`${this.rootURI}content/scripts/preferences.js`],
           label: PLUGIN_NAME,
           image: `${this.rootURI}content/icons/icon.svg`,
         });

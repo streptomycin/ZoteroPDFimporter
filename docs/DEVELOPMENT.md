@@ -101,12 +101,13 @@ Create a new profile (e.g., `dev-pdf-importer`) and point its data directory to 
 
 ## Updating Zotero Version Compatibility
 
-Zotero enforces `applications.zotero.strict_max_version` in `addon/manifest.json` on all stable release channels. When a new major Zotero version (e.g., Zotero 10) is released:
+Zotero enforces `applications.zotero.strict_max_version` (and requires `applications.zotero.id` and `applications.zotero.update_url` in Zotero 9+) in `addon/manifest.json` on all stable release channels. When a new major Zotero version (e.g., Zotero 10) is released:
 
 1. Test the plugin in Zotero Beta (which relaxes `strict_max_version`) or the new release using a test profile:
    - Verify **Tools → Import PDFs by DOI…** opens the Scan & Review window.
    - Verify **Settings → Zotero PDF Importer** renders and persists preferences.
    - Verify folder browsing, DOI scanning, attaching to existing references, creating a new reference by DOI, and CSV/JSON report export.
-2. Update `strict_max_version` in `addon/manifest.json` (for example, `"10.*"`).
-3. Bump `"version"` in `package.json` (note: `scripts/build.mjs` automatically syncs `manifest.json` version with `package.json`, and you should keep `addon/manifest.json` and `src/config.ts` in sync as well).
-4. Update `CHANGELOG.md`, run `npm run verify`, and tag a new Git release.
+2. Update `strict_max_version` in both `addon/manifest.json` and `updates.json` (for example, `"10.*"`).
+3. Update `applications.zotero.update_url` in `addon/manifest.json` to point to your repository's hosted `updates.json` if distributing to a team.
+4. Bump `"version"` in `package.json` (note: `scripts/build.mjs` automatically syncs `manifest.json` version with `package.json`, and you should keep `addon/manifest.json` and `src/config.ts` in sync as well).
+5. Update `CHANGELOG.md`, run `npm run verify`, and tag a new Git release.

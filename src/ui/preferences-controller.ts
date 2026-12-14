@@ -82,4 +82,11 @@ function initPreferencesPane(): void {
   }
 }
 
-window.addEventListener("load", initPreferencesPane);
+// Zotero injects plugin preference panes dynamically after the Settings window has
+// already loaded, so initialize immediately if the DOM is ready.
+if (document.getElementById("zpi-pref-mode")) {
+  initPreferencesPane();
+} else {
+  window.addEventListener("DOMContentLoaded", initPreferencesPane, { once: true });
+  window.addEventListener("load", initPreferencesPane, { once: true });
+}
