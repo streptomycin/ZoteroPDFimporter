@@ -61,6 +61,10 @@ class ZoteroPDFImporterPlugin {
     this.menuRegistrar.detachFromWindow(win);
   }
 
+  public createDialogBridge() {
+    return createDialogBridge(this.version);
+  }
+
   public openImporterDialog(parentWindow?: Window): void {
     if (this.openDialogWindow && !this.openDialogWindow.closed) {
       this.openDialogWindow.focus();
@@ -73,14 +77,22 @@ class ZoteroPDFImporterPlugin {
       return;
     }
 
-    const bridge = createDialogBridge(this.version);
-    const dialogURL = "chrome://zotero-pdf-importer/content/dialog.xhtml";
+    const bridge = this.createDialogBridge();
+    let dialogURL = "chrome://zotero-pdf-importer/content/dialog.xhtml";
+    try {
+      const chromeRegistry = Components.classes[
+        "@mozilla.org/chrome/chrome-registry;1"
+      ].getService(Components.interfaces.nsIChromeRegistry);
+      chromeRegistry.convertChromeURL(Services.io.newURI(dialogURL));
+    } catch {
+      dialogURL = `${this.rootURI}content/dialog.xhtml`;
+    }
 
     this.openDialogWindow = (hostWindow as any).openDialog(
       dialogURL,
       "zotero-pdf-importer-dialog",
       "chrome,centerscreen,resizable,width=1060,height=740",
-      bridge,
+      { wrappedJSObject: bridge },
     );
   }
 

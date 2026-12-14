@@ -71,13 +71,29 @@ function escapeHtml(text: string): string {
 }
 
 function initDialog(): void {
-  const win = window as any;
-  const bridge = win.arguments?.[0] as DialogBridge | undefined;
-  if (!bridge) {
-    el("status-text").textContent =
-      "Initialization error: Dialog bridge not supplied. Please reopen from Tools → Import PDFs by DOI.";
-    return;
+  try {
+    const win = window as any;
+    const arg0 = win.arguments?.[0];
+    const bridge = (arg0?.wrappedJSObject ??
+      arg0 ??
+      win.opener?.Zotero?.ZoteroPDFImporter?.createDialogBridge?.()) as DialogBridge | undefined;
+    if (!bridge) {
+      el("status-text").textContent =
+        "Initialization error: Dialog bridge not supplied. Please reopen from Tools → Import PDFs by DOI.";
+      return;
+    }
+
+    mountDialog(bridge);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const status = document.getElementById("status-text");
+    if (status) {
+      status.textContent = `Initialization error: ${msg}`;
+    }
   }
+}
+
+function mountDialog(bridge: DialogBridge): void {
 
   const initial = bridge.getInitialState();
   const state: DialogState = {
@@ -558,4 +574,8 @@ function initDialog(): void {
   renderTable();
 }
 
-window.addEventListener("DOMContentLoaded", initDialog);
+if (document.readyState === "loading") {
+  window.addEventListener("DOMContentLoaded", initDialog, { once: true });
+} else {
+  initDialog();
+}

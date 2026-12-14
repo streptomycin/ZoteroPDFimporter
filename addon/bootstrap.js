@@ -20,7 +20,7 @@ async function startup({ id, version, resourceURI, rootURI = resourceURI?.spec }
     );
     const manifestURI = Services.io.newURI(rootURI + "manifest.json");
     chromeHandle = aomStartup.registerChrome(manifestURI, [
-      ["content", "zotero-pdf-importer", rootURI + "content/"],
+      ["content", "zotero-pdf-importer", "content/"],
     ]);
 
     // Load bundled plugin script directly into this plugin's isolated bootstrap sandbox global

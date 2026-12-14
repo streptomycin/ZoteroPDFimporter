@@ -1,6 +1,6 @@
 {
   "name": "zotero-pdf-importer",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A Zotero 7-9 plugin that scans local folders for PDFs, identifies them accurately by DOI (ignoring cited DOIs), attaches missing PDFs to existing references without duplicates, and imports unmatched PDFs as new references.",
   "license": "MIT",
   "type": "module",

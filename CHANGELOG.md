@@ -5,6 +5,12 @@ All notable changes to **Zotero PDF Importer** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2] - 2026-12-14
+
+### Fixed
+- Fixed `aomStartup.registerChrome` in `addon/bootstrap.js` to pass the relative `"content/"` path rather than an absolute `jar:` URI so `chrome://zotero-pdf-importer/content/dialog.xhtml` resolves properly instead of opening a blank window.
+- Hardened `addon/content/dialog.xhtml` for Gecko 140 chrome windows (strict XHTML without HTML5 doctype, relative asset URLs, end-of-body script placement) and added `chrome://` → `rootURI` fallback plus cross-compartment `wrappedJSObject` bridge resolution and visible initialization error reporting.
+
 ## [1.0.1] - 2026-12-14
 
 ### Fixed
