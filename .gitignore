@@ -1,0 +1,15 @@
+# Dependencies & build outputs
+node_modules/
+build/
+dist/
+coverage/
+*.xpi
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

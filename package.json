@@ -1,0 +1,33 @@
+{
+  "name": "zotero-pdf-importer",
+  "version": "1.0.0",
+  "description": "A Zotero 7-9 plugin that scans local folders for PDFs, identifies them accurately by DOI (ignoring cited DOIs), attaches missing PDFs to existing references without duplicates, and imports unmatched PDFs as new references.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "clean": "rm -rf build dist",
+    "verify": "npm run typecheck && npm run test && npm run build"
+  },
+  "keywords": [
+    "zotero",
+    "zotero-plugin",
+    "pdf",
+    "doi",
+    "reference-manager",
+    "bibliography",
+    "academic"
+  ],
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "jszip": "^3.10.1",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
