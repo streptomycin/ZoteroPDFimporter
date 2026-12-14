@@ -81,7 +81,7 @@ build/zotero-pdf-importer-1.0.4.xpi
 ## Documentation
 
 - **[User Guide](docs/USER_GUIDE.md)** — Installation, library backups, walkthrough of every tab, preferences, batch rollback via tags, and troubleshooting.
-- **[Architecture & Design](docs/ARCHITECTURE.md)** — How the citation-safe DOI extractor, SHA-256 deduplication, and Zotero 7–9 runtime adapters work under the hood.
+- **[Architecture & Design](docs/ARCHITECTURE.md)** — How the citation-safe DOI extractor, SHA-256 deduplication, and Zotero 7–10 runtime adapters work under the hood.
 - **[Development Guide](docs/DEVELOPMENT.md)** — Setting up a Zotero dev profile, running tests, packaging `.xpi` builds, and updating compatibility for future Zotero versions.
 - **[Contributing](CONTRIBUTING.md)** — Guidelines for issues, pull requests, and coding standards.
 - **[Changelog](CHANGELOG.md)** — Version history.

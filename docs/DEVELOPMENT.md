@@ -1,6 +1,6 @@
 # Development Guide
 
-This guide covers setting up a local development environment, running tests, debugging inside Zotero 7–9, and cutting releases.
+This guide covers setting up a local development environment, running tests, debugging inside Zotero 7–10, and cutting releases.
 
 ---
 
@@ -9,7 +9,7 @@ This guide covers setting up a local development environment, running tests, deb
 - **Node.js** `>= 18.0.0` (tested on Node `26.x`)
 - **npm** `>= 9`
 - **Git**
-- **Zotero 7, 8, or 9** desktop application (for manual integration testing)
+- **Zotero 7, 8, 9, or 10** desktop application (for manual integration testing; verified on Zotero 10.0.10)
 
 ---
 
@@ -58,7 +58,7 @@ Create a new profile (e.g., `dev-pdf-importer`) and point its data directory to 
 
 **Option A — Install the built `.xpi`:**
 1. Run `npm run build`.
-2. In your dev Zotero profile, open **Tools → Plugins → Install Plugin From File…** and select `build/zotero-pdf-importer-1.0.0.xpi`.
+2. In your dev Zotero profile, open **Tools → Plugins → Install Plugin From File…** and select `build/zotero-pdf-importer-1.0.4.xpi`.
 
 **Option B — Extension Proxy File (no reinstall needed on rebuild):**
 1. Run `npm run build` to populate `dist/addon/`.
@@ -99,15 +99,24 @@ Create a new profile (e.g., `dev-pdf-importer`) and point its data directory to 
 
 ---
 
+## Zotero 9 / 10 Implementation Notes
+
+- **Manifest requirements (`addon/manifest.json`):** Zotero 9+ validates `applications.zotero.id`, `applications.zotero.update_url`, and `applications.zotero.strict_max_version` strictly; omitting `update_url` causes installation failure.
+- **Chrome registration (`addon/bootstrap.js`):** Call `aomStartup.registerChrome(manifestURI, [["content", "zotero-pdf-importer", "content/"]])` with a relative `"content/"` path (not an absolute `jar:` URI), and load `index.js` directly into the plugin's bootstrap sandbox global (`Services.scriptloader.loadSubScript(rootURI + "content/scripts/index.js")`).
+- **Strict XHTML (`dialog.xhtml` / `dialog-controller.ts`):** Because `.xhtml` chrome windows are parsed as strict `application/xhtml+xml`, always build dynamic DOM nodes with `document.createElement` and `replaceChildren` rather than `innerHTML`.
+- **PDFWorker (`src/zotero/scanner.ts`):** Queue `pdf.getFulltext` calls through `Zotero.PDFWorker._enqueue`, treat empty `res.text` as a scanned PDF without retrying legacy `"getFulltext"` (which Zotero 10's worker ignores without replying), and keep explicit timeouts around worker and stream operations.
+
+---
+
 ## Updating Zotero Version Compatibility
 
-Zotero enforces `applications.zotero.strict_max_version` (and requires `applications.zotero.id` and `applications.zotero.update_url` in Zotero 9+) in `addon/manifest.json` on all stable release channels. When a new major Zotero version (e.g., Zotero 10) is released:
+Zotero enforces `applications.zotero.strict_max_version` (and requires `applications.zotero.id` and `applications.zotero.update_url` in Zotero 9+) in `addon/manifest.json` on all stable release channels. When a new major Zotero version (e.g., Zotero 11) is released:
 
 1. Test the plugin in Zotero Beta (which relaxes `strict_max_version`) or the new release using a test profile:
    - Verify **Tools → Import PDFs by DOI…** opens the Scan & Review window.
    - Verify **Settings → Zotero PDF Importer** renders and persists preferences.
    - Verify folder browsing, DOI scanning, attaching to existing references, creating a new reference by DOI, and CSV/JSON report export.
-2. Update `strict_max_version` in both `addon/manifest.json` and `updates.json` (for example, `"10.*"`).
+2. Update `strict_max_version` in both `addon/manifest.json` and `updates.json` (for example, `"11.*"`).
 3. Update `applications.zotero.update_url` in `addon/manifest.json` to point to your repository's hosted `updates.json` if distributing to a team.
 4. Bump `"version"` in `package.json` (note: `scripts/build.mjs` automatically syncs `manifest.json` version with `package.json`, and you should keep `addon/manifest.json` and `src/config.ts` in sync as well).
 5. Update `CHANGELOG.md`, run `npm run verify`, and tag a new Git release.

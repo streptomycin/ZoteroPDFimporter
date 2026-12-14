@@ -37,7 +37,7 @@ Before running any bulk import on an important library, always make a quick back
 ## Installation
 
 1. Obtain the latest `zotero-pdf-importer-<version>.xpi` file (from your team's release folder or built via `npm run build`).
-2. In Zotero (version 7, 8, or 9), open **Tools → Plugins**.
+2. In Zotero (version 7, 8, 9, or 10), open **Tools → Plugins**.
 3. Click the gear icon (⚙) in the top right and select **Install Plugin From File…**.
 4. Choose the `.xpi` file. The plugin activates immediately—no Zotero restart is required.
 5. Verify installation by checking that **Tools → Import PDFs by DOI…** appears in the menu bar and **Zotero PDF Importer** appears in **Zotero Settings**.
@@ -153,7 +153,7 @@ A: The plugin checks each matched reference individually. Any reference that doe
 **Q: What happens if I am offline when importing unmatched PDFs?**
 A: Attaching PDFs to existing Zotero references works **100% offline**. Creating new references from unmatched DOIs requires network access for Zotero's CrossRef/DOI translators; if offline, the plugin falls back to importing the PDF as a standalone attachment so you can run *Retrieve Metadata* once back online.
 
-**Q: Zotero disabled the plugin after a major Zotero update (e.g., Zotero 10). What should I do?**
+**Q: Zotero disabled the plugin after a major Zotero update (e.g., Zotero 11). What should I do?**
 A: Zotero strictly enforces `strict_max_version` in `manifest.json` on stable releases. See [Updating Zotero Version Compatibility](DEVELOPMENT.md#updating-zotero-version-compatibility) in the Development Guide for how to test and bump compatibility.
 
 ---

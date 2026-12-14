@@ -55,8 +55,9 @@ Parses `/DOI`, `/doi`, `/wps-journaldoi`, `/Subject`, and `/Keywords` dictionary
 
 ### Stage 3: Front-Page Text Analysis (`score: 40–96`)
 When embedded metadata is absent or ambiguous, the plugin inspects only the first `maxPages` pages (default: `2`):
-- **Primary text provider:** Zotero's internal `Zotero.PDFWorker` (`pdf.js`), invoked on a cloned `ArrayBuffer` so the original bytes remain intact for hashing.
-- **Automatic fallback provider:** Pure-JS PDF content-stream parser (`extractFallbackPdfPageTexts`) using standard Web `DecompressionStream("deflate")` to handle `/FlateDecode` streams and `Tj`/`TJ` text operators if an internal `PDFWorker` signature changes in a future Zotero version.
+- **Primary text provider:** Zotero's internal `Zotero.PDFWorker` (`pdf.js`), queued via `_enqueue(...)` with dynamic action detection (`pdf.getFulltext` vs. `getFulltext`) on a cloned `ArrayBuffer` (enforcing a `10s` worker timeout and accepting empty text cleanly on scanned PDFs).
+- **Automatic fallback provider:** Pure-JS PDF content-stream parser (`extractFallbackPdfPageTexts`) using standard Web `DecompressionStream("deflate")` (bounded to `512 KB` compressed / `2 MB` decompressed / `2.5s` per stream) to handle `/FlateDecode` streams and `Tj`/`TJ` text operators if `PDFWorker` is unavailable or times out.
+- **Fast metadata-only pre-check & per-PDF guard:** An initial `metadataOnly` pass inspects XMP and Info dictionaries without decompressing streams, and each file analysis is bounded by a `20s` safety timeout so pathological PDFs never stall a scan.
 
 Citation-avoidance safeguards applied to every inspected page:
 1. **Reference Section Cutoff:** Detects standalone bibliography headings (`References`, `Bibliography`, `Works Cited`, `Literature Cited`, `Références`, `Referências`, `Bibliografía`, `Literaturverzeichnis`, etc.) and truncates all subsequent text and pages.
@@ -89,11 +90,14 @@ For each matched reference:
 
 ---
 
-## Zotero 7 / 8 / 9 Compatibility Strategy
+## Zotero 7 / 8 / 9 / 10 Compatibility Strategy
 
-Zotero has adopted a rapid major-release cadence (Firefox ESR platform updates + `strict_max_version` enforcement). To maximize resilience across Zotero 7, 8, and 9+:
+Zotero has adopted a rapid major-release cadence (Firefox ESR platform updates + `strict_max_version` enforcement). To maximize resilience across Zotero 7, 8, 9, and 10+ (verified on **Zotero 10.0.10** / Gecko 140 ESR):
 
-- **Zero deprecated APIs:** Uses `IOUtils` and `PathUtils` (never `OS.File`), WebExtension `manifest.json` v2 + `bootstrap.js` (never XUL overlays or `install.rdf`), Fluent `.ftl` localization (never `.dtd`), and Web Crypto `crypto.subtle.digest`.
+- **Zero deprecated APIs:** Uses `IOUtils` and `PathUtils` (never `OS.File`), WebExtension `manifest.json` v2 (with `applications.zotero.id`, `update_url`, and `strict_max_version`) + `bootstrap.js` (never XUL overlays or `install.rdf`), Fluent `.ftl` localization (never `.dtd`), and Web Crypto `crypto.subtle.digest`.
+- **Bootstrap & Strict XHTML Safety:**
+  - `bootstrap.js` loads `index.js` directly into the plugin's isolated bootstrap sandbox global and calls `aomStartup.registerChrome(manifestURI, [["content", "zotero-pdf-importer", "content/"]])` with a relative `"content/"` path while letting Zotero's built-in `registerLocales` handle `locale/`.
+  - `dialog-controller.ts` renders all UI rows via pure DOM APIs (`document.createElement` + `replaceChildren`, zero `innerHTML`) for strict XML (`application/xhtml+xml`) safety and unwraps `wrappedJSObject` cleanly across window compartments.
 - **Feature detection with graceful fallbacks:**
   - `Zotero.MenuManager.registerMenu` → falls back to `#menu_ToolsPopup` DOM injection on early Zotero 7.0 builds.
   - `ChromeUtils.importESModule("chrome://zotero/content/modules/filePicker.mjs")` → falls back to `nsIFilePicker`.

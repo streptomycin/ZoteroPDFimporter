@@ -36,10 +36,15 @@ function addDirToZip(zip, dirPath, prefix = "") {
 }
 
 async function build() {
-  // 1. Clean output directories
+  // 1. Clean output directories (including stale .xpi builds)
   rmSync(distAddonDir, { recursive: true, force: true });
   mkdirSync(distAddonDir, { recursive: true });
   mkdirSync(buildDir, { recursive: true });
+  for (const entry of readdirSync(buildDir)) {
+    if (/^zotero-pdf-importer-.*\.xpi$/i.test(entry)) {
+      rmSync(path.join(buildDir, entry), { force: true });
+    }
+  }
 
   // 2. Copy static addon assets
   cpSync(addonSrcDir, distAddonDir, { recursive: true });
