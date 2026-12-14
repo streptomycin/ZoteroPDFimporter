@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Zotero PDF Importer",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Scan local folders and subfolders for PDFs, extract document DOIs while ignoring cited DOIs, attach missing PDFs to existing Zotero references without duplicates, and import unmatched PDFs as new references.",
   "author": "Zotero PDF Importer Contributors",
   "icons": {

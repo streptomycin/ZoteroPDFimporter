@@ -62,12 +62,19 @@ function sourceLabel(source: MatchRecord["pdf"]["extraction"]["source"]): string
   }
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+function makeEl<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) {
+    node.className = className;
+  }
+  if (text !== undefined) {
+    node.textContent = text;
+  }
+  return node;
 }
 
 function initDialog(): void {
@@ -139,7 +146,7 @@ function mountDialog(bridge: DialogBridge): void {
   modeSelect.value = state.attachmentMode;
   batchTagCheckbox.checked = state.applyBatchTag;
 
-  scopeSelect.innerHTML = "";
+  scopeSelect.replaceChildren();
   for (const sc of state.scopes) {
     const opt = document.createElement("option");
     opt.value = sc.id;
@@ -236,6 +243,29 @@ function mountDialog(bridge: DialogBridge): void {
         : "No items selected for import";
   }
 
+  function renderEmptyRow(contentNodes: Array<Node | string>): HTMLTableRowElement {
+    const tr = makeEl("tr", "empty-row");
+    const td = makeEl("td");
+    td.colSpan = 5;
+    for (const part of contentNodes) {
+      td.appendChild(typeof part === "string" ? document.createTextNode(part) : part);
+    }
+    tr.appendChild(td);
+    return tr;
+  }
+
+  function renderRefList(refs: MatchRecord["matchedReferences"]): DocumentFragment {
+    const frag = document.createDocumentFragment();
+    for (const r of refs) {
+      const refItem = makeEl("div", "ref-item");
+      refItem.appendChild(makeEl("strong", undefined, r.title));
+      const metaText = [r.creators, r.year].filter(Boolean).join(" • ") || r.key;
+      refItem.appendChild(makeEl("div", "muted", metaText));
+      frag.appendChild(refItem);
+    }
+    return frag;
+  }
+
   function renderTable(): void {
     updateTabCounts();
     updateActionButtons();
@@ -245,20 +275,19 @@ function mountDialog(bridge: DialogBridge): void {
     const visible = getFilteredRecordsForTab(state.activeTab);
 
     if (state.records.length === 0) {
-      tbody.innerHTML = `
-        <tr class="empty-row">
-          <td colspan="5">
-            Select a folder containing PDFs and click <strong>Scan Folder</strong> to preview matches before modifying your Zotero library.
-          </td>
-        </tr>`;
+      tbody.replaceChildren(
+        renderEmptyRow([
+          "Select a folder containing PDFs and click ",
+          makeEl("strong", undefined, "Scan Folder"),
+          " to preview matches before modifying your Zotero library.",
+        ]),
+      );
       return;
     }
 
     if (visible.length === 0) {
-      tbody.innerHTML = `
-        <tr class="empty-row">
-          <td colspan="5">No PDFs in this category${state.filterText.trim() ? " match your filter" : ""}.</td>
-        </tr>`;
+      const suffix = state.filterText.trim() ? " match your filter" : "";
+      tbody.replaceChildren(renderEmptyRow([`No PDFs in this category${suffix}.`]));
       return;
     }
 
@@ -267,83 +296,93 @@ function mountDialog(bridge: DialogBridge): void {
       state.activeTab === "unmatched_with_doi" ||
       state.activeTab === "no_doi";
 
-    const rowsHtml = visible
-      .map((rec) => {
-        const doiHtml = rec.pdf.extraction.doi
-          ? `<div class="doi-value">${escapeHtml(rec.pdf.extraction.doi)}</div>
-             <div class="pill-row">
-               <span class="pill pill-source">${escapeHtml(sourceLabel(rec.pdf.extraction.source))}</span>
-               <span class="pill pill-conf-${rec.pdf.extraction.confidence}">${escapeHtml(rec.pdf.extraction.confidence)}</span>
-             </div>`
-          : `<span class="muted">—</span>`;
+    const rows: HTMLTableRowElement[] = [];
 
-        const warningsHtml =
-          rec.pdf.extraction.warnings.length > 0
-            ? `<div class="warning-note">${escapeHtml(rec.pdf.extraction.warnings.join(" "))}</div>`
-            : "";
+    for (const rec of visible) {
+      const tr = makeEl("tr", rec.selected ? "row-selected" : undefined);
 
-        let targetHtml = "";
-        if (rec.category === "attach_existing") {
-          targetHtml = rec.targetReferences
-            .map(
-              (r) =>
-                `<div class="ref-item"><strong>${escapeHtml(r.title)}</strong><div class="muted">${escapeHtml(
-                  [r.creators, r.year].filter(Boolean).join(" • ") || r.key,
-                )}</div></div>`,
-            )
-            .join("");
-          if (rec.hasBrokenAttachment) {
-            targetHtml += `<span class="pill pill-warn">Broken attachment detected → adds new PDF</span>`;
-          }
-        } else if (rec.category === "already_attached") {
-          targetHtml = rec.alreadyAttachedReferences
-            .map(
-              (r) =>
-                `<div class="ref-item"><strong>${escapeHtml(r.title)}</strong><div class="muted">${escapeHtml(
-                  [r.creators, r.year].filter(Boolean).join(" • ") || r.key,
-                )}</div></div>`,
-            )
-            .join("");
-        } else if (rec.category === "unmatched_with_doi") {
-          targetHtml = `<span class="action-hint">Will create new reference via DOI lookup &amp; attach PDF</span>`;
-        } else if (rec.category === "no_doi") {
-          targetHtml = `<span class="action-hint">Will import PDF &amp; run Zotero metadata recognition</span>`;
-        } else {
-          targetHtml = `<span class="error-text">${escapeHtml(rec.pdf.error ?? "Error")}</span>`;
-        }
-
-        const checkboxHtml = selectable
-          ? `<input type="checkbox" class="row-checkbox" data-record-id="${escapeHtml(rec.id)}" ${
-              rec.selected ? "checked" : ""
-            } ${state.busy ? "disabled" : ""} />`
-          : `<span class="muted">—</span>`;
-
-        return `
-          <tr class="${rec.selected ? "row-selected" : ""}">
-            <td class="col-check">${checkboxHtml}</td>
-            <td class="col-file">
-              <div class="file-name" title="${escapeHtml(rec.pdf.filePath)}">${escapeHtml(rec.pdf.relativePath)}</div>
-              <div class="muted">${formatBytes(rec.pdf.sizeBytes)}</div>
-            </td>
-            <td class="col-doi">${doiHtml}${warningsHtml}</td>
-            <td class="col-target">${targetHtml}</td>
-            <td class="col-status"><div class="status-note">${escapeHtml(rec.reason)}</div></td>
-          </tr>`;
-      })
-      .join("");
-
-    tbody.innerHTML = rowsHtml;
-
-    tbody.querySelectorAll<HTMLInputElement>(".row-checkbox").forEach((cb) => {
-      cb.addEventListener("change", () => {
-        const rec = state.records.find((r) => r.id === cb.dataset.recordId);
-        if (rec) {
+      // 1. Checkbox column
+      const tdCheck = makeEl("td", "col-check");
+      if (selectable) {
+        const cb = makeEl("input", "row-checkbox");
+        cb.type = "checkbox";
+        cb.dataset.recordId = rec.id;
+        cb.checked = rec.selected;
+        cb.disabled = state.busy;
+        cb.addEventListener("change", () => {
           rec.selected = cb.checked;
-          cb.closest("tr")?.classList.toggle("row-selected", rec.selected);
+          tr.classList.toggle("row-selected", rec.selected);
           updateActionButtons();
+        });
+        tdCheck.appendChild(cb);
+      } else {
+        tdCheck.appendChild(makeEl("span", "muted", "—"));
+      }
+      tr.appendChild(tdCheck);
+
+      // 2. File column
+      const tdFile = makeEl("td", "col-file");
+      const fileNameDiv = makeEl("div", "file-name", rec.pdf.relativePath);
+      fileNameDiv.title = rec.pdf.filePath;
+      tdFile.appendChild(fileNameDiv);
+      tdFile.appendChild(makeEl("div", "muted", formatBytes(rec.pdf.sizeBytes)));
+      tr.appendChild(tdFile);
+
+      // 3. DOI column
+      const tdDoi = makeEl("td", "col-doi");
+      if (rec.pdf.extraction.doi) {
+        tdDoi.appendChild(makeEl("div", "doi-value", rec.pdf.extraction.doi));
+        const pillRow = makeEl("div", "pill-row");
+        pillRow.appendChild(makeEl("span", "pill pill-source", sourceLabel(rec.pdf.extraction.source)));
+        pillRow.appendChild(
+          makeEl(
+            "span",
+            `pill pill-conf-${rec.pdf.extraction.confidence}`,
+            rec.pdf.extraction.confidence,
+          ),
+        );
+        tdDoi.appendChild(pillRow);
+      } else {
+        tdDoi.appendChild(makeEl("span", "muted", "—"));
+      }
+      if (rec.pdf.extraction.warnings.length > 0) {
+        tdDoi.appendChild(makeEl("div", "warning-note", rec.pdf.extraction.warnings.join(" ")));
+      }
+      tr.appendChild(tdDoi);
+
+      // 4. Target / action column
+      const tdTarget = makeEl("td", "col-target");
+      if (rec.category === "attach_existing") {
+        tdTarget.appendChild(renderRefList(rec.targetReferences));
+        if (rec.hasBrokenAttachment) {
+          tdTarget.appendChild(
+            makeEl("span", "pill pill-warn", "Broken attachment detected → adds new PDF"),
+          );
         }
-      });
-    });
+      } else if (rec.category === "already_attached") {
+        tdTarget.appendChild(renderRefList(rec.alreadyAttachedReferences));
+      } else if (rec.category === "unmatched_with_doi") {
+        tdTarget.appendChild(
+          makeEl("span", "action-hint", "Will create new reference via DOI lookup & attach PDF"),
+        );
+      } else if (rec.category === "no_doi") {
+        tdTarget.appendChild(
+          makeEl("span", "action-hint", "Will import PDF & run Zotero metadata recognition"),
+        );
+      } else {
+        tdTarget.appendChild(makeEl("span", "error-text", rec.pdf.error ?? "Error"));
+      }
+      tr.appendChild(tdTarget);
+
+      // 5. Status column
+      const tdStatus = makeEl("td", "col-status");
+      tdStatus.appendChild(makeEl("div", "status-note", rec.reason));
+      tr.appendChild(tdStatus);
+
+      rows.push(tr);
+    }
+
+    tbody.replaceChildren(...rows);
   }
 
   function setProgress(current: number, total: number, message: string): void {

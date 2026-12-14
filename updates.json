@@ -41,6 +41,16 @@
               "strict_max_version": "10.*"
             }
           }
+        },
+        {
+          "version": "1.0.4",
+          "update_link": "https://github.com/zotero-pdf-importer/zotero-pdf-importer/releases/download/v1.0.4/zotero-pdf-importer-1.0.4.xpi",
+          "applications": {
+            "zotero": {
+              "strict_min_version": "7.0",
+              "strict_max_version": "10.*"
+            }
+          }
         }
       ]
     }
