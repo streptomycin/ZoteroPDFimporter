@@ -1,0 +1,9 @@
+pref("extensions.zotero-pdf-importer.attachmentMode", "import");
+pref("extensions.zotero-pdf-importer.defaultFolder", "");
+pref("extensions.zotero-pdf-importer.includeSubfolders", true);
+pref("extensions.zotero-pdf-importer.maxPagesToInspect", 2);
+pref("extensions.zotero-pdf-importer.enableFilenameFallback", true);
+pref("extensions.zotero-pdf-importer.applyBatchTag", true);
+pref("extensions.zotero-pdf-importer.batchTagPrefix", "pdf-importer");
+pref("extensions.zotero-pdf-importer.scanConcurrency", 4);
+pref("extensions.zotero-pdf-importer.disclaimerAcknowledged", false);

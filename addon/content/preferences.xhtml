@@ -1,0 +1,82 @@
+<vbox
+  xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+  xmlns:html="http://www.w3.org/1999/xhtml"
+  id="zotero-pdf-importer-prefs"
+  onload=""
+>
+  <html:div style="padding: 12px; max-width: 680px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px;">
+    <html:h2 style="margin-top: 0;">Zotero PDF Importer Settings</html:h2>
+
+    <html:p style="color: #64748b; margin-top: 0;">
+      Configure default behavior for scanning local PDF folders, extracting DOIs, and attaching PDFs to Zotero items.
+      Original files in scanned folders are always treated as strictly read-only.
+    </html:p>
+
+    <html:div style="margin-bottom: 14px;">
+      <html:label for="zpi-pref-mode" style="display: block; font-weight: 600; margin-bottom: 4px;">
+        Default Attachment Mode
+      </html:label>
+      <html:select id="zpi-pref-mode" style="padding: 5px 8px; min-width: 300px;">
+        <html:option value="import">Stored Copy (copies PDF into Zotero storage; works with Sync &amp; Groups)</html:option>
+        <html:option value="link">Linked File (links to PDF in place; My Library only)</html:option>
+      </html:select>
+    </html:div>
+
+    <html:div style="margin-bottom: 14px;">
+      <html:label for="zpi-pref-folder" style="display: block; font-weight: 600; margin-bottom: 4px;">
+        Default PDF Folder
+      </html:label>
+      <html:div style="display: flex; gap: 6px;">
+        <html:input id="zpi-pref-folder" type="text" style="flex: 1; padding: 5px 8px;" placeholder="/path/to/pdfs" />
+        <html:button id="zpi-pref-browse" type="button" style="padding: 5px 12px;">Browse…</html:button>
+      </html:div>
+    </html:div>
+
+    <html:div style="margin-bottom: 12px;">
+      <html:label style="display: flex; align-items: center; gap: 6px;">
+        <html:input id="zpi-pref-subfolders" type="checkbox" />
+        Recursively scan subfolders by default
+      </html:label>
+    </html:div>
+
+    <html:div style="margin-bottom: 14px;">
+      <html:label for="zpi-pref-maxpages" style="display: block; font-weight: 600; margin-bottom: 4px;">
+        Front Pages to Inspect for DOI (1–5)
+      </html:label>
+      <html:input id="zpi-pref-maxpages" type="number" min="1" max="5" style="width: 72px; padding: 4px 6px;" />
+      <html:div style="font-size: 11.5px; color: #64748b; margin-top: 3px;">
+        Keeping this at 2 pages minimizes the risk of picking up DOIs from references or citations.
+      </html:div>
+    </html:div>
+
+    <html:div style="margin-bottom: 12px;">
+      <html:label style="display: flex; align-items: center; gap: 6px;">
+        <html:input id="zpi-pref-filename" type="checkbox" />
+        Allow low-confidence fallback extraction of DOIs from PDF filenames
+      </html:label>
+    </html:div>
+
+    <html:div style="margin-bottom: 12px;">
+      <html:label style="display: flex; align-items: center; gap: 6px;">
+        <html:input id="zpi-pref-batchtag" type="checkbox" />
+        Apply a date-stamped batch tag to updated/created items
+      </html:label>
+    </html:div>
+
+    <html:div style="margin-bottom: 18px;">
+      <html:label for="zpi-pref-tagprefix" style="display: block; font-weight: 600; margin-bottom: 4px;">
+        Batch Tag Prefix
+      </html:label>
+      <html:input id="zpi-pref-tagprefix" type="text" style="width: 220px; padding: 5px 8px;" />
+      <html:div style="font-size: 11.5px; color: #64748b; margin-top: 3px;">
+        Example tag: pdf-importer:2026-12-14
+      </html:div>
+    </html:div>
+
+    <html:div style="padding: 10px 12px; border-radius: 6px; border: 1px solid #cbd5e1; background: rgba(148, 163, 184, 0.12); font-size: 12px;">
+      <html:strong>Disclaimer of Responsibility (MIT License):</html:strong>
+      This plugin is provided "AS IS", without warranty of any kind. Always maintain a recent backup of your Zotero data directory before running bulk operations.
+    </html:div>
+  </html:div>
+  <script src="chrome://zotero-pdf-importer/content/scripts/preferences.js" />
+</vbox>

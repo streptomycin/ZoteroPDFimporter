@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Zotero PDF Importer — Scan &amp; Review</title>
+    <link rel="stylesheet" href="chrome://zotero-pdf-importer/content/dialog.css" />
+    <script src="chrome://zotero-pdf-importer/content/scripts/dialog.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="header-title">
+          <img
+            src="chrome://zotero-pdf-importer/content/icons/icon.svg"
+            alt=""
+            class="header-icon"
+          />
+          <div>
+            <h1>
+              Zotero PDF Importer
+              <span id="version-badge" class="version-badge">v1.0.0</span>
+            </h1>
+            <p class="subtitle">
+              Scan local folders for PDFs, identify articles by DOI (ignoring cited DOIs), attach missing PDFs to existing references, or import unmatched PDFs as new items.
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <section class="safety-banner" role="note">
+        <strong>Read-only on source folder &amp; Disclaimer:</strong>
+        Your original PDFs in the scanned folder are never modified, moved, or deleted, and broken Zotero attachment records are never altered.
+        Always back up your Zotero library before bulk imports. Provided under the MIT License without warranty.
+      </section>
+
+      <section class="controls-panel">
+        <div class="control-row">
+          <label for="folder-input" class="field-label">PDF Folder</label>
+          <div class="folder-picker-group">
+            <input
+              id="folder-input"
+              type="text"
+              placeholder="Choose a folder containing PDFs..."
+              class="text-input"
+            />
+            <button id="browse-btn" type="button" class="btn btn-secondary">Browse…</button>
+          </div>
+          <label class="checkbox-inline">
+            <input id="subfolders-checkbox" type="checkbox" checked="checked" />
+            Include subfolders
+          </label>
+        </div>
+
+        <div class="control-row">
+          <label for="scope-select" class="field-label">Target Scope</label>
+          <select id="scope-select" class="select-input"></select>
+
+          <label for="mode-select" class="field-label compact">Attachment Mode</label>
+          <select id="mode-select" class="select-input compact">
+            <option value="import">Stored Copy (Recommended)</option>
+            <option value="link">Linked File (My Library only)</option>
+          </select>
+
+          <label class="checkbox-inline" title="Apply a date-stamped tag to items updated or created in this run">
+            <input id="batch-tag-checkbox" type="checkbox" checked="checked" />
+            Tag batch
+          </label>
+
+          <div class="scan-actions">
+            <button id="scan-btn" type="button" class="btn btn-primary">Scan Folder</button>
+            <button id="cancel-btn" type="button" class="btn btn-danger" hidden="hidden">Cancel</button>
+          </div>
+        </div>
+
+        <div id="group-link-warning" class="inline-warning" hidden="hidden">
+          Zotero does not support <strong>Linked File</strong> attachments in Group Libraries. Switch Attachment Mode to <strong>Stored Copy</strong> to import into this Group Library.
+        </div>
+      </section>
+
+      <nav class="tabs-bar" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="attach_existing">
+          Attach to Existing <span id="count-attach_existing" class="badge">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="unmatched_with_doi">
+          Unmatched (New Ref) <span id="count-unmatched_with_doi" class="badge">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="already_attached">
+          Already Attached <span id="count-already_attached" class="badge">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="no_doi">
+          No DOI Found <span id="count-no_doi" class="badge">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="error">
+          Errors <span id="count-error" class="badge">0</span>
+        </button>
+      </nav>
+
+      <div class="table-toolbar">
+        <input
+          id="filter-input"
+          type="search"
+          placeholder="Filter by filename, DOI, or reference title..."
+          class="text-input filter-input"
+        />
+        <div class="toolbar-buttons">
+          <button id="select-all-btn" type="button" class="btn btn-small">Select All in Tab</button>
+          <button id="deselect-all-btn" type="button" class="btn btn-small">Deselect All in Tab</button>
+        </div>
+        <div id="selection-summary" class="selection-summary">No items selected for import</div>
+      </div>
+
+      <main class="table-container">
+        <table class="results-table">
+          <thead>
+            <tr>
+              <th class="col-check">Sel.</th>
+              <th class="col-file">PDF File</th>
+              <th class="col-doi">Extracted DOI &amp; Source</th>
+              <th class="col-target">Matched Reference / Target Action</th>
+              <th class="col-status">Details</th>
+            </tr>
+          </thead>
+          <tbody id="results-tbody"></tbody>
+        </table>
+      </main>
+
+      <footer class="app-footer">
+        <div class="status-area">
+          <progress id="progress-bar" hidden="hidden"></progress>
+          <span id="status-text" class="status-text">Ready. Select a folder and click Scan Folder.</span>
+        </div>
+        <div class="footer-actions">
+          <button id="export-csv-btn" type="button" class="btn btn-secondary" hidden="hidden">
+            Export CSV Log
+          </button>
+          <button id="export-json-btn" type="button" class="btn btn-secondary" hidden="hidden">
+            Export JSON Log
+          </button>
+          <button id="import-btn" type="button" class="btn btn-success" disabled="disabled">
+            Import Selected
+          </button>
+          <button id="close-btn" type="button" class="btn btn-secondary">Close</button>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

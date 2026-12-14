@@ -1,0 +1,3 @@
+pdf-importer-tools-menu =
+    .label = Import PDFs by DOI…
+pdf-importer-prefs-title = Zotero PDF Importer
