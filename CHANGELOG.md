@@ -5,6 +5,13 @@ All notable changes to **Zotero PDF Importer** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.3] - 2026-12-14
+
+### Fixed
+- Fixed scan hang on scanned/non-XMP PDFs caused by sending an unrecognized fallback `"getFulltext"` action to Zotero 10's `PDFWorker` whenever `"pdf.getFulltext"` returned empty text, and by bypassing `Zotero.PDFWorker._enqueue`.
+- Added `metadataOnly` mode to `extractDoiFromPdf` to avoid redundant stream decompression during the fast metadata pre-check.
+- Added bounded stream sizes and timeouts to `inflateBytes`, `Zotero.PDFWorker` queries (`10s`), and per-PDF analysis (`20s`) so a pathological PDF can never stall a folder scan.
+
 ## [1.0.2] - 2026-12-14
 
 ### Fixed

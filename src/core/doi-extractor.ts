@@ -8,6 +8,8 @@ export interface DoiExtractionOptions {
   pageTexts?: string[];
   maxPages?: number;
   enableFilenameFallback?: boolean;
+  /** When true, only inspect embedded XMP and PDF Info metadata (skip text, URI, and filename stages). */
+  metadataOnly?: boolean;
   /** Optional set of normalized DOIs known to exist in the user's Zotero library for tie-breaking. */
   knownLibraryDois?: ReadonlySet<string>;
 }
@@ -231,8 +233,28 @@ export async function extractDoiFromPdf(
   }
 
   // If XMP or dedicated Info dictionary found a single unambiguous high-confidence DOI,
-  // return immediately without needing heavy page-text extraction!
+  // or if caller requested metadataOnly, return immediately without page-text extraction.
   const topMetadata = deduplicateAndRank(allCandidates, options.knownLibraryDois);
+  if (options.metadataOnly) {
+    if (topMetadata.length === 0) {
+      return {
+        doi: null,
+        source: "none",
+        confidence: "none",
+        candidates: [],
+        warnings,
+      };
+    }
+    const bestMeta = topMetadata[0];
+    return {
+      doi: bestMeta.doi,
+      source: bestMeta.source,
+      confidence: bestMeta.confidence,
+      candidates: topMetadata,
+      warnings,
+    };
+  }
+
   if (topMetadata.length === 1 && topMetadata[0].score >= 95) {
     return {
       doi: topMetadata[0].doi,
@@ -243,9 +265,9 @@ export async function extractDoiFromPdf(
     };
   }
 
-  // Stage 3: Front-page text analysis (use Zotero PDFWorker text if supplied, else fallback parser)
+  // Stage 3: Front-page text analysis (use Zotero PDFWorker text when provided, else fallback parser)
   let pageTexts = options.pageTexts;
-  if (!pageTexts || pageTexts.every((p) => !p.trim())) {
+  if (pageTexts === undefined) {
     pageTexts = await extractFallbackPdfPageTexts(pdfBytes, maxPages);
   }
 

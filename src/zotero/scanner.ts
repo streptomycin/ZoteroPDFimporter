@@ -16,13 +16,57 @@ export interface DiscoveredFile {
 
 interface CachedScanEntry {
   sha256: string;
-  pageTexts: string[] | undefined;
+  /** `string[]` when Zotero.PDFWorker succeeded (possibly `[]` for scanned PDFs), or `null` to use fallback. */
+  pageTexts: string[] | null;
 }
 
 const scanCache = new Map<string, CachedScanEntry>();
 
 const SKIPPED_DIR_NAMES = new Set([".git", ".svn", ".hg", "__MACOSX", "node_modules", ".Trash"]);
 const MAX_RECURSION_DEPTH = 25;
+const PDF_WORKER_TIMEOUT_MS = 10_000;
+const PER_FILE_TIMEOUT_MS = 20_000;
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${label} (after ${Math.round(timeoutMs / 1000)}s)`));
+    }, timeoutMs);
+
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+/**
+ * Inspects Zotero.PDFWorker.getFullText to choose the exact worker action name
+ * supported by the running Zotero version (`pdf.getFulltext` in Zotero 8/9/10+,
+ * or `getFulltext` in older builds). Never sends an unknown action that would hang.
+ */
+function detectPdfWorkerAction(worker: any): string {
+  try {
+    if (typeof worker?.getFullText === "function") {
+      const fnSource = String(worker.getFullText);
+      if (fnSource.includes("pdf.getFulltext")) {
+        return "pdf.getFulltext";
+      }
+      if (fnSource.includes("getFulltext")) {
+        return "getFulltext";
+      }
+    }
+  } catch {
+    // ignore reflection issues
+  }
+  return "pdf.getFulltext";
+}
 
 /**
  * Recursively discovers PDF files inside `rootFolder` using Zotero 7+ `IOUtils`.
@@ -93,48 +137,81 @@ export async function discoverPdfFiles(
  * Attempts to extract front-page text using Zotero's internal `PDFWorker` (pdf.js)
  * without importing the PDF into Zotero first.
  *
- * Clones the ArrayBuffer before transferring to the worker so the caller's bytes
- * remain intact. Returns `undefined` gracefully if the internal worker signature
- * is unavailable (in which case `extractDoiFromPdf` uses its built-in fallback).
+ * Uses `worker._enqueue` when available (so `_worker` is initialized and queued cleanly),
+ * clones the ArrayBuffer before transferring, and enforces a hard timeout.
+ * Returns `string[]` (possibly `[]` for scanned PDFs with no text layer) if the worker
+ * responded, or `undefined` if the worker is unavailable/failed/timed out.
  */
 async function tryExtractPagesWithZoteroWorker(
   pdfBytes: Uint8Array,
   maxPages: number,
+  cancelToken: ScanCancelToken,
 ): Promise<string[] | undefined> {
+  if (cancelToken.cancelled) return undefined;
+
   const worker = Zotero.PDFWorker;
   if (!worker || typeof worker._query !== "function") {
     return undefined;
   }
 
-  const actions = ["pdf.getFulltext", "getFulltext"];
-  for (const action of actions) {
-    try {
-      // Transfer a dedicated copy so pdfBytes is never detached
+  const action = detectPdfWorkerAction(worker);
+
+  try {
+    const runQuery = async () => {
       const copy = new Uint8Array(pdfBytes.byteLength);
       copy.set(pdfBytes);
       const buf = copy.buffer;
 
-      const res = await worker._query(
-        action,
-        { buf, maxPages, password: null },
-        [buf],
-      );
-
-      if (!res) continue;
-
-      if (Array.isArray(res.pages) && res.pages.length > 0) {
-        return res.pages.map((p: any) => (typeof p === "string" ? p : String(p?.text ?? "")));
+      if (typeof worker._enqueue === "function") {
+        return await worker._enqueue(async () => {
+          return await worker._query(action, { buf, maxPages, password: null }, [buf]);
+        });
       }
-      if (typeof res.text === "string" && res.text.trim().length > 0) {
-        // Split on form-feed page breaks if present
-        return res.text.split("\f");
+
+      if (typeof worker._init === "function") {
+        worker._init();
       }
-    } catch {
-      // Try next action signature or fall back cleanly
+      return await worker._query(action, { buf, maxPages, password: null }, [buf]);
+    };
+
+    const res = await withTimeout(
+      runQuery(),
+      PDF_WORKER_TIMEOUT_MS,
+      `Zotero PDFWorker (${action}) timed out`,
+    );
+
+    if (!res) return undefined;
+
+    if (Array.isArray(res.pages)) {
+      return res.pages.map((p: any) => (typeof p === "string" ? p : String(p?.text ?? "")));
     }
+    if (typeof res.text === "string") {
+      return res.text.trim().length > 0 ? res.text.split("\f") : [];
+    }
+  } catch (err) {
+    Zotero.debug(`[ZoteroPDFImporter] PDFWorker fallback triggered (${action}): ${err}`);
   }
 
   return undefined;
+}
+
+function makeErrorResult(file: DiscoveredFile, msg: string): ScannedPdf {
+  return {
+    filePath: file.filePath,
+    fileName: file.fileName,
+    relativePath: file.relativePath,
+    sizeBytes: file.sizeBytes,
+    mtimeMs: file.mtimeMs,
+    sha256: "",
+    extraction: {
+      doi: null,
+      source: "none",
+      confidence: "none",
+      candidates: [],
+      warnings: [],
+    },
+    error: msg,
+  };
 }
 
 /**
@@ -160,78 +237,62 @@ export async function analyzeDiscoveredPdfs(
 
   async function processOne(file: DiscoveredFile): Promise<ScannedPdf> {
     const cacheKey = `${file.filePath}|${file.sizeBytes}|${file.mtimeMs}`;
-    try {
-      const bytes = await IOUtils.read(file.filePath);
-      const cached = scanCache.get(cacheKey);
+    const bytes = await IOUtils.read(file.filePath);
+    const cached = scanCache.get(cacheKey);
 
-      const sha256 = cached?.sha256 ?? (await sha256Hex(bytes));
+    const sha256 = cached?.sha256 ?? (await sha256Hex(bytes));
 
-      // First run fast metadata-only check inside extractDoiFromPdf; only invoke
-      // Zotero.PDFWorker if metadata alone wasn't decisive (handled cleanly below).
-      let pageTexts = cached?.pageTexts;
-      if (pageTexts === undefined) {
-        // Quick pass: check if XMP/Info already gives a high-confidence unambiguous DOI
-        const quickMeta = await extractDoiFromPdf(bytes, {
-          fileName: file.fileName,
-          pageTexts: [],
-          maxPages: options.maxPages,
-          enableFilenameFallback: false,
-          knownLibraryDois: options.knownLibraryDois,
-        });
-
-        if (quickMeta.doi && (quickMeta.source === "xmp" || quickMeta.source === "pdf-info")) {
-          scanCache.set(cacheKey, { sha256, pageTexts: [] });
-          return {
-            filePath: file.filePath,
-            fileName: file.fileName,
-            relativePath: file.relativePath,
-            sizeBytes: bytes.byteLength,
-            mtimeMs: file.mtimeMs,
-            sha256,
-            extraction: quickMeta,
-          };
-        }
-
-        pageTexts = (await tryExtractPagesWithZoteroWorker(bytes, options.maxPages)) ?? [];
-        scanCache.set(cacheKey, { sha256, pageTexts });
-      }
-
-      const extraction = await extractDoiFromPdf(bytes, {
+    let pageTexts: string[] | undefined;
+    if (cached !== undefined) {
+      pageTexts = cached.pageTexts === null ? undefined : cached.pageTexts;
+    } else {
+      // Quick pass: inspect only embedded XMP & PDF Info metadata (never blocks on streams/worker)
+      const quickMeta = await extractDoiFromPdf(bytes, {
         fileName: file.fileName,
-        pageTexts: pageTexts.length > 0 ? pageTexts : undefined,
+        metadataOnly: true,
         maxPages: options.maxPages,
-        enableFilenameFallback: options.enableFilenameFallback,
+        enableFilenameFallback: false,
         knownLibraryDois: options.knownLibraryDois,
       });
 
-      return {
-        filePath: file.filePath,
-        fileName: file.fileName,
-        relativePath: file.relativePath,
-        sizeBytes: bytes.byteLength,
-        mtimeMs: file.mtimeMs,
-        sha256,
-        extraction,
-      };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      return {
-        filePath: file.filePath,
-        fileName: file.fileName,
-        relativePath: file.relativePath,
-        sizeBytes: file.sizeBytes,
-        mtimeMs: file.mtimeMs,
-        sha256: "",
-        extraction: {
-          doi: null,
-          source: "none",
-          confidence: "none",
-          candidates: [],
-          warnings: [],
-        },
-        error: msg,
-      };
+      if (quickMeta.doi && (quickMeta.source === "xmp" || quickMeta.source === "pdf-info")) {
+        scanCache.set(cacheKey, { sha256, pageTexts: [] });
+        return {
+          filePath: file.filePath,
+          fileName: file.fileName,
+          relativePath: file.relativePath,
+          sizeBytes: bytes.byteLength,
+          mtimeMs: file.mtimeMs,
+          sha256,
+          extraction: quickMeta,
+        };
+      }
+
+      pageTexts = await tryExtractPagesWithZoteroWorker(
+        bytes,
+        options.maxPages,
+        options.cancelToken,
+      );
+      scanCache.set(cacheKey, { sha256, pageTexts: pageTexts ?? null });
     }
+
+    const extraction = await extractDoiFromPdf(bytes, {
+      fileName: file.fileName,
+      pageTexts,
+      maxPages: options.maxPages,
+      enableFilenameFallback: options.enableFilenameFallback,
+      knownLibraryDois: options.knownLibraryDois,
+    });
+
+    return {
+      filePath: file.filePath,
+      fileName: file.fileName,
+      relativePath: file.relativePath,
+      sizeBytes: bytes.byteLength,
+      mtimeMs: file.mtimeMs,
+      sha256,
+      extraction,
+    };
   }
 
   async function runWorker(): Promise<void> {
@@ -240,15 +301,33 @@ export async function analyzeDiscoveredPdfs(
       if (idx >= files.length) break;
 
       const file = files[idx];
-      results[idx] = await processOne(file);
-      completed++;
-
       options.onProgress?.({
         phase: "analyzing_pdfs",
         current: completed,
         total: files.length,
         currentFile: file.relativePath,
-        message: `Analyzing ${completed} / ${files.length}: ${file.fileName}`,
+        message: `Analyzing ${idx + 1} / ${files.length}: ${file.fileName}`,
+      });
+
+      try {
+        results[idx] = await withTimeout(
+          processOne(file),
+          PER_FILE_TIMEOUT_MS,
+          `Timed out while analyzing ${file.fileName}`,
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        Zotero.debug(`[ZoteroPDFImporter] Error analyzing ${file.filePath}: ${msg}`);
+        results[idx] = makeErrorResult(file, msg);
+      }
+
+      completed++;
+      options.onProgress?.({
+        phase: "analyzing_pdfs",
+        current: completed,
+        total: files.length,
+        currentFile: file.relativePath,
+        message: `Analyzed ${completed} / ${files.length}: ${file.fileName}`,
       });
     }
   }

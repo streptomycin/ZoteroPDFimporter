@@ -134,4 +134,45 @@ describe("Citation-safe DOI extraction pipeline", () => {
     expect(result.doi).toBe("10.1038/s41586-024-99999-0");
     expect(result.warnings.length).toBeGreaterThan(0);
   });
+
+  it("supports metadataOnly mode to inspect XMP/Info without running text or filename fallback", async () => {
+    const withXmp = toBytes(
+      `%PDF-1.7\n<x:xmpmeta><rdf:RDF><rdf:Description prism:doi="10.1038/meta-only-1"/></rdf:RDF></x:xmpmeta>`,
+    );
+    const metaHit = await extractDoiFromPdf(withXmp, {
+      fileName: "10.1000_filename-should-be-ignored.pdf",
+      metadataOnly: true,
+      enableFilenameFallback: true,
+    });
+    expect(metaHit.doi).toBe("10.1038/meta-only-1");
+    expect(metaHit.source).toBe("xmp");
+
+    const withoutMeta = toBytes("%PDF-1.7\n% no metadata");
+    const metaMiss = await extractDoiFromPdf(withoutMeta, {
+      fileName: "10.1000_filename-should-be-ignored.pdf",
+      metadataOnly: true,
+      enableFilenameFallback: true,
+    });
+    expect(metaMiss.doi).toBeNull();
+    expect(metaMiss.source).toBe("none");
+  });
+
+  it("handles empty pageTexts array (scanned PDF from PDFWorker) cleanly and respects enableFilenameFallback", async () => {
+    const scannedPdf = toBytes("%PDF-1.7\n% scanned image PDF");
+    const withFallback = await extractDoiFromPdf(scannedPdf, {
+      fileName: "10.1016_j.cell.2024.05.001.pdf",
+      pageTexts: [],
+      enableFilenameFallback: true,
+    });
+    expect(withFallback.doi).toBe("10.1016/j.cell.2024.05.001");
+    expect(withFallback.source).toBe("filename");
+
+    const withoutFallback = await extractDoiFromPdf(scannedPdf, {
+      fileName: "10.1016_j.cell.2024.05.001.pdf",
+      pageTexts: [],
+      enableFilenameFallback: false,
+    });
+    expect(withoutFallback.doi).toBeNull();
+    expect(withoutFallback.source).toBe("none");
+  });
 });

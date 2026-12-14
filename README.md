@@ -53,7 +53,7 @@ npm run verify
 This runs TypeScript type checking, executes the Vitest unit test suite, and generates the installable plugin archive at:
 
 ```text
-build/zotero-pdf-importer-1.0.2.xpi
+build/zotero-pdf-importer-1.0.3.xpi
 ```
 
 ### 2. Install in Zotero
@@ -61,7 +61,7 @@ build/zotero-pdf-importer-1.0.2.xpi
 1. Open **Zotero**.
 2. Go to **Tools → Plugins** (or **Tools → Add-ons**).
 3. Click the gear icon (⚙) in the top-right corner and choose **Install Plugin From File…** (or drag and drop the `.xpi` file onto the Plugins window).
-4. Select `build/zotero-pdf-importer-1.0.2.xpi`.
+4. Select `build/zotero-pdf-importer-1.0.3.xpi`.
 
 ### 3. Run Your First Scan
 

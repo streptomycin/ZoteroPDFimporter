@@ -308,48 +308,81 @@ export function extractPdfMetadataSignals(pdfBytes: Uint8Array): PdfMetadataSign
 
 /**
  * Decompresses a zlib/deflate stream using the standard Web `DecompressionStream` API
- * (available natively in Firefox 113+ / Zotero 7-9 and Node.js 18+).
+ * (available natively in Firefox 113+ / Zotero 7-10 and Node.js 18+).
+ * Bounded by compressed size, decompressed size, and a per-stream timeout to prevent hangs.
  */
 async function inflateBytes(compressed: Uint8Array): Promise<Uint8Array | null> {
   if (typeof DecompressionStream === "undefined") {
     return null;
   }
+  const MAX_COMPRESSED = 512 * 1024;
+  if (compressed.byteLength === 0 || compressed.byteLength > MAX_COMPRESSED) {
+    return null;
+  }
+
+  const STREAM_TIMEOUT_MS = 2500;
+  const MAX_DECOMPRESSED = 2 * 1024 * 1024; // 2 MB safety cap per stream
+
   for (const format of ["deflate", "deflate-raw"] as const) {
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+    let writer: WritableStreamDefaultWriter<BufferSource> | undefined;
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
     try {
       const ds = new DecompressionStream(format);
-      const writer = ds.writable.getWriter();
+      const w = ds.writable.getWriter();
+      const r = ds.readable.getReader();
+      writer = w;
+      reader = r;
+
       const copy = new Uint8Array(compressed.byteLength);
       copy.set(compressed);
-      const writePromise = writer.write(copy).then(() => writer.close());
+      const writePromise = w.write(copy).then(() => w.close()).catch(() => {});
+      void writePromise;
 
-      const reader = ds.readable.getReader();
-      const chunks: Uint8Array[] = [];
-      let total = 0;
-      const MAX_DECOMPRESSED = 2 * 1024 * 1024; // 2 MB safety cap per stream
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        if (value) {
-          total += value.byteLength;
-          if (total > MAX_DECOMPRESSED) {
-            await reader.cancel();
-            break;
+      const readAll = async (): Promise<Uint8Array> => {
+        const chunks: Uint8Array[] = [];
+        let total = 0;
+        while (true) {
+          const { value, done } = await r.read();
+          if (done) break;
+          if (value) {
+            total += value.byteLength;
+            if (total > MAX_DECOMPRESSED) {
+              await r.cancel().catch(() => {});
+              await w.abort().catch(() => {});
+              break;
+            }
+            chunks.push(value);
           }
-          chunks.push(value);
         }
-      }
-      await writePromise.catch(() => {});
+        const result = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+          result.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+        return result;
+      };
 
-      const result = new Uint8Array(total);
-      let offset = 0;
-      for (const chunk of chunks) {
-        result.set(chunk, offset);
-        offset += chunk.byteLength;
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timerId = setTimeout(() => {
+          reader?.cancel().catch(() => {});
+          writer?.abort().catch(() => {});
+          reject(new Error("DecompressionStream timed out"));
+        }, STREAM_TIMEOUT_MS);
+      });
+
+      const result = await Promise.race([readAll(), timeoutPromise]);
+      if (result.byteLength > 0) {
+        return result;
       }
-      return result;
     } catch {
-      // Try next deflate format
+      await reader?.cancel().catch(() => {});
+      await writer?.abort().catch(() => {});
+    } finally {
+      if (timerId !== undefined) {
+        clearTimeout(timerId);
+      }
     }
   }
   return null;
